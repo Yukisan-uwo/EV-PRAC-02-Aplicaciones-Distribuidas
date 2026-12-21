@@ -87,7 +87,7 @@
 	\textbf{Paralelo:} & A \\
 	\textbf{Fecha:} & 21/12/2026 \\
 	\textbf{Docente:} & Gleiston Cicerón Guerrero Ulloa \\
-	\textbf{Repositorio:} &	\resizebox{\linewidth}{!}{\url{https://github.com/Yukisan-uwo/EV-PRAC-02-Aplicaciones-Distribuidas.git} \\
+	\textbf{Repositorio:} &	\resizebox{\linewidth}{!}{\url{https://github.com/Yukisan-uwo/EV-PRAC-02-Aplicaciones-Distribuidas}} \\
 	\bottomrule
 \end{tabularx}
 \renewcommand{\arraystretch}{1}
@@ -134,7 +134,7 @@
 		No cambia: comparte recursos. & 
 		Resuelve si se separa el portal. & 
 		Resuelve al desplegar el portal por separado. & 
-		Resuelve al aislas las consultas mediante una réplica de lectura. \\
+		Resuelve al aislar las consultas mediante una réplica de lectura. \\
 		Servicio de certificados que tarda 30 s & 
 		No cambia si mantiene llamadas bloqueantes. & 
 		Resuelve si incorpora mensajería asíncrona. & 
@@ -142,14 +142,14 @@
 		Resuelve: procesa certificados sin bloquear los pagos. \\
 		Cortes de internet de 10 a 40 min & 
 		No cambia sin almacenamiento local. & 
-		No cambia sin persistencia total. & 
+		No cambia sin persistencia local. & 
 		No cambia: requiere conexión para comunicarse.& 
-		Resuelve parcialmente, requiere guardar los registros localmente \\
+		No cambia por sí sola: requiere almacenamiento local y sincronización posterior. \\
 		Actualizar sin detener el sistema & 
 		No cambia: se despliega como una unidad. & 
 		Resuelve parcialmente mediante servicios independientes. & 
-		Resuelve mediante despliegues independientes. & 
-		Resuelve mediante despliegues independientes y mensajes persistentes. \\
+		Resuelve parcialmente: permite actualizar servicios por separado. & 
+		Resuelve parcialmente: permite actualizar servicios y conservar mensajes pendientes. \\
 		Equipo de 4 desarrolladores & 
 		Resuelve: menor complejidad de mantenimiento. & 
 		Empeora: aumenta la coordinación entre servicios. & 
@@ -172,13 +172,10 @@
 
 	\textbf{Por qué descarto cada una de las otras opciones (con datos del caso):} 
 	\begin{itemize}
-		\item Monolito modular puro: mantendría el riesgo de que las consultas del portal afecten al registro de los aproximadamente 3000 lotes diarios y dificultaría las actualizaciones independientes.
-
-		\item SOA como arquitectura completa: añadiría complejidad de integración para un equipo de cuatro desarrolladores y una infraestructura limitada a tres servidores.
-
-		\item Microservicios exclusivamente síncronos: conservarían la dependencia del servicio de certificados, cuya respuesta puede tardar hasta 30 segundos.
-
-		\item Microservicios completamente asíncronos: introducirían una complejidad innecesaria al separar todas las funciones, considerando el tamaño del equipo y el presupuesto disponible.
+		\item Monolito modular puro: compartiría los recursos utilizados por el portal y el registro de los aproximadamente 3000 lotes diarios. Además, mantendría los despliegues conjuntos, cuando actualmente cada actualización detiene el sistema durante una hora.
+		\item SOA como arquitectura completa: aumentaría el esfuerzo de integración y administración de servicios para un equipo de cuatro desarrolladores y una infraestructura limitada a tres servidores.
+		\item Microservicios exclusivamente síncronos: mantendrían la dependencia del servicio de certificados, que tarda hasta 30 segundos en responder. Tampoco resolverían por sí solos los cortes de internet de entre 10 y 40 minutos en los centros de acopio.
+		\item Microservicios completamente asíncronos: separar todas las funciones aumentaría la complejidad de mantenimiento y coordinación, considerando que solamente se dispone de cuatro desarrolladores y tres servidores.
 	\end{itemize}
 	\vspace{1.6cm}
 
@@ -193,51 +190,73 @@
 \inciso{b}{0,6/10} Dibuja los componentes de la opción que elegiste y cómo se comunican. Distingue con líneas distintas la comunicación síncrona de la asíncrona, e indica qué funciones del caso separas y cuáles dejas juntas.
 
 \begin{respuesta}[b.1 -- Diagrama de componentes y comunicación]
-
-\begin{center}
-\resizebox{\linewidth}{!}{
-\begin{tikzpicture}[
-    comp/.style={draw=uteqBlue, fill=uteqBlue!6,
-    rounded corners=2pt, minimum width=3cm,
-    minimum height=1cm, align=center, font=\small},
-    sinc/.style={-{Stealth}, thick, uteqBlue},
-    asinc/.style={-{Stealth}, thick, dashed, uteqTeal}
-]
-
-\node[comp] (acopio) at (0,4) {5 centros de acopio\\Almacenamiento local};
-\node[comp] (core) at (5,4) {S1: Núcleo modular\\Lotes, calidad y pagos};
-\node[comp] (db) at (10,4) {MySQL\\Base principal};
-
-\node[comp] (broker) at (5,1.5) {S3: RabbitMQ};
-
-\node[comp] (portal) at (0,-1) {S2: Portal de compradores\\Base de lectura};
-\node[comp] (cert) at (10,-1) {S3: Servicio de\\certificados};
-
-\node[comp] (external) at (10,-3.2) {Servicio fitosanitario\\externo};
-\node[comp] (buyer) at (0,-3.2) {Compradores};
-
-\draw[sinc] (acopio) -- node[above, font=\scriptsize]{REST / sincronización} (core);
-
-\draw[sinc] (core) -- node[above, font=\scriptsize]{SQL} (db);
-
-\draw[asinc] (core) -- node[right, font=\scriptsize]{Eventos y solicitudes} (broker);
-
-\draw[asinc] (broker) -- node[above, sloped, font=\scriptsize]{Eventos de lotes} (portal);
-
-\draw[asinc] (broker) -- node[above, sloped, font=\scriptsize]{Solicitud de certificado} (cert);
-
-\draw[sinc] (cert) -- node[right, font=\scriptsize]{REST} (external);
-
-\draw[sinc] (buyer) -- node[right, font=\scriptsize]{HTTPS} (portal);
-
-\end{tikzpicture}
-}
-\end{center}
-
-\textbf{Leyenda:} las líneas continuas representan comunicación síncrona y las discontinuas representan comunicación asíncrona.
-
-El resultado de la certificación regresa al núcleo mediante un mensaje publicado en RabbitMQ.
-
+	\begin{center}
+	\resizebox{\linewidth}{!}{
+	\begin{tikzpicture}[
+		comp/.style={
+			draw=uteqBlue,
+			fill=uteqBlue!6,
+			rounded corners=2pt,
+			minimum width=3.2cm,
+			minimum height=1cm,
+			align=center,
+			font=\small
+		},
+		sinc/.style={-{Stealth}, thick, uteqBlue},
+		asinc/.style={-{Stealth}, thick, dashed, uteqTeal}
+	]
+	\node[comp] (db) at (0,6.5)
+	{S1: MySQL\\Base principal};
+	\node[comp] (acopio) at (-5.5,4)
+	{5 centros de acopio\\Almacenamiento local};
+	\node[comp] (core) at (0,4)
+	{S1: Núcleo modular\\Lotes, calidad y pagos};
+	\node[comp] (pagos) at (5.5,4)
+	{S3: Consumidor\\de pagos};
+	\node[comp] (broker) at (0,0)
+	{S3: RabbitMQ\\Mensajes persistentes};
+	\node[comp] (portal) at (-5.5,0)
+	{S2: Portal y\\consumidor de eventos};
+	\node[comp] (dbportal) at (0,-2.5)
+	{S2: MySQL\\Base de lectura};
+	\node[comp] (cert) at (5.5,0)
+	{S3: Servicio de\\certificados};
+	\node[comp] (buyer) at (-5.5,-2.5)
+	{Compradores};
+	\node[comp] (external) at (5.5,-2.5)
+	{Servicio fitosanitario\\externo};
+	\draw[sinc] (acopio) --
+	node[above,font=\scriptsize]{REST} (core);
+	\draw[sinc] (core) --
+	node[right,font=\scriptsize]{SQL} (db);
+	\draw[sinc] (pagos) --
+	node[above,font=\scriptsize]{API REST} (core);
+	\draw[asinc,<->] (core) --
+	node[right,font=\scriptsize,align=left]
+	{Eventos y\\resultados} (broker);
+	\draw[asinc] (broker) --
+	node[above,font=\scriptsize]{Eventos} (portal);
+	\draw[asinc] (broker) --
+	node[above,sloped,font=\scriptsize]{Pago pendiente} (pagos);
+	\draw[asinc,<->] (broker) --
+	node[above,font=\scriptsize]{Certificación} (cert);
+	\draw[sinc] (cert) --
+	node[right,font=\scriptsize]{REST} (external);
+	\draw[sinc] (buyer) --
+	node[right,font=\scriptsize]{HTTPS} (portal);
+	\draw[sinc] (portal) --
+	node[above,sloped,font=\scriptsize]{SQL} (dbportal);
+	\end{tikzpicture}
+	}
+	\end{center}
+	\textbf{Leyenda:} las líneas continuas representan
+	comunicación síncrona y las discontinuas representan
+	comunicación asíncrona.
+	Los centros de acopio conservan los registros localmente
+	durante las desconexiones. RabbitMQ distribuye los eventos
+	al portal y las solicitudes a los consumidores de pagos
+	y certificados, permitiendo que estas operaciones no
+	bloqueen el registro de lotes.
 \end{respuesta}
 
 \begin{respuesta}[b.2 -- Funciones separadas y funciones que quedan juntas]
@@ -254,13 +273,13 @@ El resultado de la certificación regresa al núcleo mediante un mensaje publica
 		& Núcleo modular, debido a su relación directa con los lotes registrados. \\
 		Pago a productores
 		& Junta
-		& Núcleo modular, para mantener la consistencia entre aprobación de calidad y pago. \\
+		& La lógica de pagos permanece en el núcleo modular para mantener la consistencia con el control de calidad. Un consumidor independiente procesa las solicitudes pendientes mediante RabbitMQ y la API del núcleo. \\
 		Certificado fitosanitario
 		& Separada
-		& Servicio independiente para que la demora externa no bloquee las operaciones principales. \\
+		& Servicio independiente en S3 que recibe solicitudes mediante RabbitMQ y consulta al proveedor externo por REST, sin bloquear los pagos. \\
 		Portal de compradores
 		& Separada
-		& Servicio con base de lectura propia para aislar las consultas de compradores. \\
+		& Servicio independiente con un consumidor de eventos y una base de lectura propia para evitar que las consultas afecten al núcleo. \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
@@ -277,10 +296,10 @@ El resultado de la certificación regresa al núcleo mediante un mensaje publica
 		\textbf{Interacción} & \textbf{Síncrona o asíncrona} & \textbf{Tecnología} & \textbf{Si el receptor está caído} & \textbf{Justificación con datos del caso} \\
 		\midrule
 		1. El centro de acopio registra un lote
-		& Asíncrona respecto a la sede
-		& Almacenamiento local y sincronización REST
-		& El registro queda pendiente en el centro hasta recuperar la conexión.
-		& Los cortes de internet duran entre 10 y 40 minutos. \\
+		& Diferida respecto a la sede
+		& Almacenamiento local y REST
+		& El registro queda almacenado localmente hasta recuperar la conexión.
+		& Los cortes de internet duran entre 10 y 40 minutos. La sincronización se realiza posteriormente mediante peticiones REST síncronas. \\
 		2. Se solicita el certificado al servicio externo
 		& Asíncrona
 		& RabbitMQ; REST hacia el sistema externo
@@ -293,9 +312,9 @@ El resultado de la certificación regresa al núcleo mediante un mensaje publica
 		& El comprador necesita una respuesta inmediata sin saturar el registro de lotes. \\
 		4. Al aprobarse la calidad, se genera el pago
 		& Asíncrona
-		& RabbitMQ
-		& El pago permanece pendiente hasta que el consumidor pueda procesarlo.
-		& Permite continuar el control de calidad y evita que una operación secundaria bloquee el registro. \\
+		& RabbitMQ y API REST
+		& La orden queda pendiente y se reintenta sin duplicar el pago.
+		& Permite continuar el control de calidad y evita la dependencia del servicio de certificados, que puede tardar hasta 30 segundos. \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
@@ -304,10 +323,12 @@ El resultado de la certificación regresa al núcleo mediante un mensaje publica
 
 \begin{respuesta}[c.2 -- ¿Cola de mensajes o registro de eventos?]
 	\textbf{Para las interacciones asíncronas elijo:} una cola de mensajes mediante RabbitMQ. \\
-	\textbf{Justificación (orden de los mensajes, si hay que volver a leer eventos pasados, número de consumidores, costo de operación):} RabbitMQ permite mantener pendientes las solicitudes de certificados y pagos cuando sus consumidores no están disponibles. Se utilizarán colas durables, mensajes persistentes y confirmaciones de procesamiento.
-	El orden de operaciones de un mismo lote se controlará mediante su identificador y número de versión. Los consumidores verificarán los identificadores para evitar procesar dos veces el mismo evento.
-	Las solicitudes y los eventos pendientes también se conservarán en una bandeja de salida persistente del núcleo. No se identifica una necesidad de reproducir continuamente grandes volúmenes de eventos históricos que justifique introducir Kafka.
-	Tomando en cuenta los cuatro desarrolladores y tres servidores disponibles, RabbitMQ resulta adecuado para las necesidades de mensajería planteadas, con una complejidad operativa razonable.
+	\textbf{Justificación (orden de los mensajes, si hay que volver a leer eventos pasados, número de consumidores, costo de operación):} 
+	RabbitMQ permite distribuir los mensajes mediante colas independientes para los tres destinos principales: el portal de compradores, el consumidor de pagos y el servicio de certificados.
+	Se utilizarán colas durables, mensajes persistentes y confirmaciones de procesamiento. Para conservar el orden de las operaciones de un mismo lote, los consumidores comprobarán su identificador y número de versión.
+	Los eventos pendientes se guardarán en una bandeja de salida persistente, dentro de la misma transacción que registra el cambio. Solo se marcarán como publicados cuando el bróker confirme su recepción.
+	Los consumidores deberán ser idempotentes para evitar resultados duplicados ante posibles reintentos.
+	Kafka sería adecuado si existiera la necesidad de conservar y reproducir grandes cantidades de eventos históricos. Sin embargo, esta necesidad no se establece en el caso. Considerando los cuatro desarrolladores y los tres servidores disponibles, RabbitMQ ofrece una solución ajustada a los requerimientos sin aumentar innecesariamente la complejidad operativa.
 	\vspace{1.2cm}
 \end{respuesta}
 
@@ -328,7 +349,7 @@ El resultado de la certificación regresa al núcleo mediante un mensaje publica
 		MySQL principal
 		& S1
 		& nucleo-net
-		& Sí
+		& Sí: datos persistentes
 		& Conservar lotes, calidad, pagos y eventos pendientes. \\
 		Portal de compradores y consumidor de eventos
 		& S2
@@ -338,12 +359,12 @@ El resultado de la certificación regresa al núcleo mediante un mensaje publica
 		MySQL de lectura
 		& S2
 		& portal-net
-		& Sí
+		& Sí: datos del portal
 		& Consultar información sin afectar la base principal. \\
 		RabbitMQ
 		& S3
 		& eventos-net
-		& Sí
+		& Sí: datos del bróker
 		& Mantener los mensajes pendientes. \\
 		Servicio de certificados
 		& S3
@@ -369,6 +390,8 @@ El resultado de la certificación regresa al núcleo mediante un mensaje publica
 	\textbf{Cómo actualizo un servicio sin perder datos:} 
 	Las imágenes de los servicios estarán versionadas y los datos permanecerán en volúmenes persistentes. Antes de actualizar se realizarán respaldos y se comprobará la compatibilidad de los cambios en la base de datos.
 	Los consumidores podrán detenerse temporalmente mientras RabbitMQ conserva los mensajes pendientes. En caso de fallo durante una actualización, se recuperará la versión anterior del servicio. Si un componente tiene una sola instancia, puede existir una interrupción breve, pero los datos persistentes no deberían perderse.
+	Durante una actualización del núcleo, los centros de acopio podrán continuar registrando lotes localmente y sincronizarlos cuando el servicio vuelva a estar disponible. Las actualizaciones se realizarán por componente, sin detener simultáneamente los tres servidores.
+	La solución no garantiza disponibilidad total ante la caída de un servidor, puesto que el presupuesto disponible limita la posibilidad de contar con réplicas independientes de todos los componentes.
 	\vspace{0.8cm}
 \end{respuesta}
 
@@ -389,8 +412,8 @@ El resultado de la certificación regresa al núcleo mediante un mensaje publica
 	\vspace{1.0cm}
 
 	\textbf{Cómo evito que un lote quede registrado dos veces:} 
-	Cada lote recibirá un identificador único desde su creación en el centro de acopio. La base central establecerá una restricción de unicidad y la sincronización será idempotente.
-	Si se reenvía un registro con el mismo identificador, el sistema reconocerá que ya existe sin crear uno nuevo.
+	Cada lote tendrá un identificador único generado desde su creación en el centro de acopio. La base de datos central establecerá restricciones de unicidad y la sincronización será idempotente.
+	Si un centro reenvía un registro con el mismo identificador, el sistema reconocerá que ya existe sin crear uno nuevo. Si el mismo lote físico se registra con identificadores técnicos diferentes, se comprobará su código comercial para detectar el conflicto y enviarlo a revisión antes de generar operaciones de calidad o pagos.
 	\vspace{0.8cm}
 \end{respuesta}
 
