@@ -87,6 +87,7 @@
 	\textbf{Paralelo:} & A \\
 	\textbf{Fecha:} & 21/12/2026 \\
 	\textbf{Docente:} & Gleiston Cicerón Guerrero Ulloa \\
+	\textbf{Repositorio:} &	\resizebox{\linewidth}{!}{\url{https://github.com/Yukisan-uwo/EV-PRAC-02-Aplicaciones-Distribuidas.git} \\
 	\bottomrule
 \end{tabularx}
 \renewcommand{\arraystretch}{1}
@@ -140,13 +141,25 @@
 		Empeora si los servicios dependen de respuestas inmediatas. & 
 		Resuelve: procesa certificados sin bloquear los pagos. \\
 		Cortes de internet de 10 a 40 min & 
+		No cambia sin almacenamiento local. & 
+		No cambia sin persistencia total. & 
+		No cambia: requiere conexión para comunicarse.& 
+		Resuelve parcialmente, requiere guardar los registros localmente \\
+		Actualizar sin detener el sistema & 
 		No cambia: se despliega como una unidad. & 
-		\guia{...} & 
-		\guia{...} & 
-		\guia{...} \\
-		Actualizar sin detener el sistema & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		Equipo de 4 desarrolladores & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		Costo de operación con 3 servidores & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
+		Resuelve parcialmente mediante servicios independientes. & 
+		Resuelve mediante despliegues independientes. & 
+		Resuelve mediante despliegues independientes y mensajes persistentes. \\
+		Equipo de 4 desarrolladores & 
+		Resuelve: menor complejidad de mantenimiento. & 
+		Empeora: aumenta la coordinación entre servicios. & 
+		Empeora: requiere administrar varios servicios. & 
+		Empeora: añade gestión del intermediario de mensajes. \\
+		Costo de operación con 3 servidores & 
+		Resuelve: menor infraestructura. & 
+		Empeora: requiere servicios e integración. & 
+		Empeora: aumenta la infraestructura operativa. & 
+		Empeora: requiere un bróker y consumidores adicionales. \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
@@ -154,13 +167,25 @@
 \end{respuesta}
 
 \begin{respuesta}[a.2 -- Decisión y opciones descartadas]
-	\textbf{Opción elegida (o combinación):} \guia{...}
+	\textbf{Opción elegida (o combinación):} Se propone una arquitectura híbrida que combina un monolito modular para el registro de lotes, el control de calidad y los pagos, con servicios independientes para el portal de compradores y la gestión de certificados fitosanitarios. Estos componentes se comunicarán mediante REST y RabbitMQ, según las necesidades de cada operación.
 	\vspace{0.8cm}
 
-	\textbf{Por qué descarto cada una de las otras opciones (con datos del caso):} \guia{...}
+	\textbf{Por qué descarto cada una de las otras opciones (con datos del caso):} 
+	\begin{itemize}
+		\item Monolito modular puro: mantendría el riesgo de que las consultas del portal afecten al registro de los aproximadamente 3000 lotes diarios y dificultaría las actualizaciones independientes.
+
+		\item SOA como arquitectura completa: añadiría complejidad de integración para un equipo de cuatro desarrolladores y una infraestructura limitada a tres servidores.
+
+		\item Microservicios exclusivamente síncronos: conservarían la dependencia del servicio de certificados, cuya respuesta puede tardar hasta 30 segundos.
+
+		\item Microservicios completamente asíncronos: introducirían una complejidad innecesaria al separar todas las funciones, considerando el tamaño del equipo y el presupuesto disponible.
+	\end{itemize}
 	\vspace{1.6cm}
 
-	\textbf{Qué pierdo al elegir esta opción:} \guia{...}
+	\textbf{Qué pierdo al elegir esta opción:} 
+	
+	Los módulos del núcleo no podrán escalar ni desplegarse de forma completamente independiente. Además, el uso de RabbitMQ requiere gestionar reintentos, mensajes duplicados y la consistencia eventual de los datos del portal.
+
 	\vspace{0.8cm}
 \end{respuesta}
 
@@ -168,21 +193,51 @@
 \inciso{b}{0,6/10} Dibuja los componentes de la opción que elegiste y cómo se comunican. Distingue con líneas distintas la comunicación síncrona de la asíncrona, e indica qué funciones del caso separas y cuáles dejas juntas.
 
 \begin{respuesta}[b.1 -- Diagrama de componentes y comunicación]
-	\guia{Reemplace el esqueleto por su diagrama. Use líneas continuas para comunicación sincrónica y discontinuas para asíncrona.}
 
-	\begin{center}
-		\begin{tikzpicture}[
-			comp/.style={draw=uteqBlue, fill=uteqBlue!6, rounded corners=2pt, minimum width=3cm, minimum height=0.9cm, align=center, font=\small},
-			sinc/.style={-{Stealth}, thick, uteqBlue},
-			asinc/.style={-{Stealth}, thick, dashed, uteqTeal}
-			]
-			\node[comp] (c1) {Componente 1};
-			\node[comp, right=1.6cm of c1] (c2) {Componente 2};
-			\node[comp, below=1.2cm of c1] (c3) {Componente 3};
-			\draw[sinc] (c1) -- node[above, font=\scriptsize]{protocolo} (c2);
-			\draw[asinc] (c1) -- node[left, font=\scriptsize]{evento} (c3);
-		\end{tikzpicture}
-	\end{center}
+\begin{center}
+\resizebox{\linewidth}{!}{
+\begin{tikzpicture}[
+    comp/.style={draw=uteqBlue, fill=uteqBlue!6,
+    rounded corners=2pt, minimum width=3cm,
+    minimum height=1cm, align=center, font=\small},
+    sinc/.style={-{Stealth}, thick, uteqBlue},
+    asinc/.style={-{Stealth}, thick, dashed, uteqTeal}
+]
+
+\node[comp] (acopio) at (0,4) {5 centros de acopio\\Almacenamiento local};
+\node[comp] (core) at (5,4) {S1: Núcleo modular\\Lotes, calidad y pagos};
+\node[comp] (db) at (10,4) {MySQL\\Base principal};
+
+\node[comp] (broker) at (5,1.5) {S3: RabbitMQ};
+
+\node[comp] (portal) at (0,-1) {S2: Portal de compradores\\Base de lectura};
+\node[comp] (cert) at (10,-1) {S3: Servicio de\\certificados};
+
+\node[comp] (external) at (10,-3.2) {Servicio fitosanitario\\externo};
+\node[comp] (buyer) at (0,-3.2) {Compradores};
+
+\draw[sinc] (acopio) -- node[above, font=\scriptsize]{REST / sincronización} (core);
+
+\draw[sinc] (core) -- node[above, font=\scriptsize]{SQL} (db);
+
+\draw[asinc] (core) -- node[right, font=\scriptsize]{Eventos y solicitudes} (broker);
+
+\draw[asinc] (broker) -- node[above, sloped, font=\scriptsize]{Eventos de lotes} (portal);
+
+\draw[asinc] (broker) -- node[above, sloped, font=\scriptsize]{Solicitud de certificado} (cert);
+
+\draw[sinc] (cert) -- node[right, font=\scriptsize]{REST} (external);
+
+\draw[sinc] (buyer) -- node[right, font=\scriptsize]{HTTPS} (portal);
+
+\end{tikzpicture}
+}
+\end{center}
+
+\textbf{Leyenda:} las líneas continuas representan comunicación síncrona y las discontinuas representan comunicación asíncrona.
+
+El resultado de la certificación regresa al núcleo mediante un mensaje publicado en RabbitMQ.
+
 \end{respuesta}
 
 \begin{respuesta}[b.2 -- Funciones separadas y funciones que quedan juntas]
@@ -191,11 +246,21 @@
 		\toprule
 		\textbf{Función del caso} & \textbf{¿Separada o junta?} & \textbf{Con qué componente queda y por qué} \\
 		\midrule
-		Registro de lotes (acopio) & \guia{...} & \guia{...} \\
-		Control de calidad & \guia{...} & \guia{...} \\
-		Pago a productores & \guia{...} & \guia{...} \\
-		Certificado fitosanitario & \guia{...} & \guia{...} \\
-		Portal de compradores & \guia{...} & \guia{...} \\
+		Registro de lotes (acopio)
+		& Junta
+		& Núcleo modular, porque constituye la operación principal del negocio. \\
+		Control de calidad
+		& Junta
+		& Núcleo modular, debido a su relación directa con los lotes registrados. \\
+		Pago a productores
+		& Junta
+		& Núcleo modular, para mantener la consistencia entre aprobación de calidad y pago. \\
+		Certificado fitosanitario
+		& Separada
+		& Servicio independiente para que la demora externa no bloquee las operaciones principales. \\
+		Portal de compradores
+		& Separada
+		& Servicio con base de lectura propia para aislar las consultas de compradores. \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
@@ -211,10 +276,26 @@
 		\toprule
 		\textbf{Interacción} & \textbf{Síncrona o asíncrona} & \textbf{Tecnología} & \textbf{Si el receptor está caído} & \textbf{Justificación con datos del caso} \\
 		\midrule
-		1. El centro de acopio registra un lote & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		2. Se solicita el certificado al servicio externo & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		3. Un comprador consulta el estado de su lote & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		4. Al aprobarse la calidad, se genera el pago & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
+		1. El centro de acopio registra un lote
+		& Asíncrona respecto a la sede
+		& Almacenamiento local y sincronización REST
+		& El registro queda pendiente en el centro hasta recuperar la conexión.
+		& Los cortes de internet duran entre 10 y 40 minutos. \\
+		2. Se solicita el certificado al servicio externo
+		& Asíncrona
+		& RabbitMQ; REST hacia el sistema externo
+		& La solicitud queda pendiente y se reintenta posteriormente.
+		& El servicio externo tarda hasta 30 segundos y actualmente bloquea los pagos. \\
+		3. Un comprador consulta el estado de su lote
+		& Síncrona
+		& HTTPS / REST
+		& Se informa la indisponibilidad del portal sin afectar al núcleo.
+		& El comprador necesita una respuesta inmediata sin saturar el registro de lotes. \\
+		4. Al aprobarse la calidad, se genera el pago
+		& Asíncrona
+		& RabbitMQ
+		& El pago permanece pendiente hasta que el consumidor pueda procesarlo.
+		& Permite continuar el control de calidad y evita que una operación secundaria bloquee el registro. \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
@@ -222,8 +303,11 @@
 \end{respuesta}
 
 \begin{respuesta}[c.2 -- ¿Cola de mensajes o registro de eventos?]
-	\textbf{Para las interacciones asíncronas elijo:} \guia{cola de mensajes / registro de eventos / ambos.}\\
-	\textbf{Justificación (orden de los mensajes, si hay que volver a leer eventos pasados, número de consumidores, costo de operación):} \guia{...}
+	\textbf{Para las interacciones asíncronas elijo:} una cola de mensajes mediante RabbitMQ. \\
+	\textbf{Justificación (orden de los mensajes, si hay que volver a leer eventos pasados, número de consumidores, costo de operación):} RabbitMQ permite mantener pendientes las solicitudes de certificados y pagos cuando sus consumidores no están disponibles. Se utilizarán colas durables, mensajes persistentes y confirmaciones de procesamiento.
+	El orden de operaciones de un mismo lote se controlará mediante su identificador y número de versión. Los consumidores verificarán los identificadores para evitar procesar dos veces el mismo evento.
+	Las solicitudes y los eventos pendientes también se conservarán en una bandeja de salida persistente del núcleo. No se identifica una necesidad de reproducir continuamente grandes volúmenes de eventos históricos que justifique introducir Kafka.
+	Tomando en cuenta los cuatro desarrolladores y tres servidores disponibles, RabbitMQ resulta adecuado para las necesidades de mensajería planteadas, con una complejidad operativa razonable.
 	\vspace{1.2cm}
 \end{respuesta}
 
@@ -236,21 +320,55 @@
 		\toprule
 		\textbf{Contenedor (servicio)} & \textbf{Servidor} & \textbf{Red(es)} & \textbf{Volumen} & \textbf{Por qué ahí} \\
 		\midrule
-		\guia{...} & \guia{S1/S2/S3} & \guia{...} & \guia{sí/no} & \guia{...} \\
-		\guia{...} & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		\guia{...} & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
-		\guia{...} & \guia{...} & \guia{...} & \guia{...} & \guia{...} \\
+		Núcleo modular
+		& S1
+		& nucleo-net
+		& No
+		& Concentrar las operaciones principales. \\
+		MySQL principal
+		& S1
+		& nucleo-net
+		& Sí
+		& Conservar lotes, calidad, pagos y eventos pendientes. \\
+		Portal de compradores y consumidor de eventos
+		& S2
+		& portal-net
+		& No
+		& Aislar el tráfico de compradores. \\
+		MySQL de lectura
+		& S2
+		& portal-net
+		& Sí
+		& Consultar información sin afectar la base principal. \\
+		RabbitMQ
+		& S3
+		& eventos-net
+		& Sí
+		& Mantener los mensajes pendientes. \\
+		Servicio de certificados
+		& S3
+		& eventos-net
+		& No
+		& Aislar las solicitudes al servicio externo. \\
+		Consumidor de pagos
+		& S3
+		& eventos-net
+		& No
+		& Procesar pagos pendientes mediante la API del núcleo. \\
 		\bottomrule
 	\end{tabularx}
 	\renewcommand{\arraystretch}{1}
-	\guia{Agregue las filas que necesite.}
 \end{respuesta}
 
 \begin{respuesta}[d.2 -- Justificación]
-	\textbf{Cómo evito que el portal afecte al registro de lotes:} \guia{...}
+	\textbf{Cómo evito que el portal afecte al registro de lotes:} 
+	El portal se ejecutará en el servidor S2, con recursos y una base de lectura independientes del núcleo. Su información se actualizará mediante eventos enviados por RabbitMQ, por lo que las consultas de los compradores no accederán directamente a la base principal del servidor S1.
+	Cada servidor dispondrá de su propio archivo Docker Compose y de sus redes locales. La comunicación entre servidores se realizará mediante una red privada y únicamente a través de los puertos autorizados, dado que las redes bridge de Docker Compose no abarcan varios servidores.
 	\vspace{0.8cm}
 
-	\textbf{Cómo actualizo un servicio sin perder datos:} \guia{...}
+	\textbf{Cómo actualizo un servicio sin perder datos:} 
+	Las imágenes de los servicios estarán versionadas y los datos permanecerán en volúmenes persistentes. Antes de actualizar se realizarán respaldos y se comprobará la compatibilidad de los cambios en la base de datos.
+	Los consumidores podrán detenerse temporalmente mientras RabbitMQ conserva los mensajes pendientes. En caso de fallo durante una actualización, se recuperará la versión anterior del servicio. Si un componente tiene una sola instancia, puede existir una interrupción breve, pero los datos persistentes no deberían perderse.
 	\vspace{0.8cm}
 \end{respuesta}
 
@@ -258,14 +376,21 @@
 \inciso{e}{0,5/10, Unidad I} Cuando un centro de acopio pierde el internet durante 40 minutos, el sistema queda dividido en dos partes que no se comunican. Decide qué debe priorizar el sistema en ese momento: \textbf{seguir registrando lotes}, aunque la sede central vea datos desactualizados (disponibilidad), o \textbf{rechazar registros} hasta que vuelva la conexión (consistencia). Justifica tu decisión con el modelo CAP. Explica cómo se pondrían de acuerdo los datos cuando vuelva la conexión, por ejemplo qué pasa si el mismo lote se registró dos veces.
 
 \begin{respuesta}[e -- Decisión según el modelo CAP]
-	\textbf{Mi sistema prioriza:} \guia{disponibilidad (AP) / consistencia (CP).}\\
-	\textbf{Justificación con el modelo CAP y los datos del caso:} \guia{...}
+	\textbf{Mi sistema prioriza:} disponibilidad (AP) para el registro de lotes durante las particiones de red. \\
+	\textbf{Justificación con el modelo CAP y los datos del caso:} 
+	Cuando un centro de acopio pierde la conexión durante un periodo de hasta 40 minutos, no es posible garantizar simultáneamente la consistencia inmediata con la sede central y la disponibilidad de los registros.
+	Se prioriza que los centros continúen registrando lotes mediante almacenamiento local persistente, aunque la información central permanezca temporalmente desactualizada.
+	Esta decisión evita detener las actividades de los cinco centros durante la cosecha, periodo en el que se registran aproximadamente 3000 lotes diarios.
+	Para los pagos se conservará una consistencia más estricta, evitando confirmar transacciones financieras definitivas sin validación del núcleo.
 	\vspace{1.0cm}
 
-	\textbf{Cómo se reconcilian los datos al volver la conexión:} \guia{...}
+	\textbf{Cómo se reconcilian los datos al volver la conexión:} 
+	Los registros pendientes se sincronizarán con la sede central en orden. El núcleo validará sus identificadores y versiones, confirmará los registros aceptados y enviará los conflictos a revisión cuando existan modificaciones incompatibles.
 	\vspace{1.0cm}
 
-	\textbf{Cómo evito que un lote quede registrado dos veces:} \guia{...}
+	\textbf{Cómo evito que un lote quede registrado dos veces:} 
+	Cada lote recibirá un identificador único desde su creación en el centro de acopio. La base central establecerá una restricción de unicidad y la sincronización será idempotente.
+	Si se reenvía un registro con el mismo identificador, el sistema reconocerá que ya existe sin crear uno nuevo.
 	\vspace{0.8cm}
 \end{respuesta}
 
